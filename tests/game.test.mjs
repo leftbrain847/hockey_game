@@ -69,11 +69,24 @@ test('d-pad pass sends the puck to the teammate in that direction', () => {
   assert.ok(g.puck.vz > 10);
 });
 
-test('d-pad without the puck switches to the teammate that way', () => {
-  const g = live(); g.puck.owner = { t: 1, i: 1 }; g.ctl = 4;
-  g.teams[0][4].x = 0; g.teams[0][4].z = 0; g.teams[0][5].x = 0; g.teams[0][5].z = 8;
-  step(g, { pass: { dx: 0, dz: 1 } });
-  assert.strictEqual(g.ctl, 5);
+test('d-pad on defense pokes: lunges at the carrier at top speed and can win the puck', () => {
+  let wins = 0;
+  for (let k = 1; k <= 20; k++) {
+    const g = live(k); g.ctl = 4; const me = g.teams[0][4], c = g.teams[1][1];
+    me.x = 0; me.z = 0; c.x = 1.5; c.z = 0; g.puck.owner = { t: 1, i: 1 }; g.manual = 9;
+    step(g, { pass: { dx: 0, dz: 1 } });
+    assert.ok(Math.hypot(me.vx, me.vz) <= CONFIG.skater.speed + 1e-6);
+    if (g.puck.owner && g.puck.owner.t === 0) wins++;
+  }
+  assert.ok(wins > 5 && wins < 20);
+});
+
+test('a fresh pass cannot be picked off by the other team for a moment', () => {
+  const g = live(); g.puck.owner = { t: 0, i: 4 };
+  const s = g.teams[0][4]; s.x = 0; s.z = 0; g.teams[0][5].x = 8; g.teams[0][5].z = 0; g.teams[1][1].x = 1.5; g.teams[1][1].z = 0;
+  passTo(g, 0, 4, 5);
+  step(g, {});
+  assert.ok(!g.puck.owner || g.puck.owner.t === 0);
 });
 
 test('the clock runs three periods then the game ends', () => {
