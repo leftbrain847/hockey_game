@@ -9,8 +9,8 @@ export const CONFIG = {
   puck: { drag: 0.25, bounce: 0.75, radius: 0.15, pickup: 1.15, pickupMax: 20, carry: 0.95, lock: 0.4, pass: 16, shotMin: 18, shotMax: 32 },
   steal: { dist: 1.05, perSec: 1.3, cooldown: 0.7, kick: 7, carrierLock: 0.45 },
   goalie: { x: 27, speed: 7, radius: 0.85, skill: 1, rest: 0.45 },
-  ai: { shootRange: 13, shootPerSec: 2.2, passPerSec: 1.6, pressure: 3, aimNoise: 0.1, support: 5.5, chasers: 2, speedMul: 0.93 },
-  switchHold: 1, switchGain: 1.5, passCone: 0.35,
+  ai: { shootRange: 13, shootPerSec: 1.8, passPerSec: 1.6, pressure: 3, aimNoise: 0.1, support: 5.5, chasers: 2, speedMul: 0.86 },
+  assist: 0.45, switchHold: 1, switchGain: 1.5, passCone: 0.35,
 };
 // depth (x from own goal side, toward attack) and lane (z) per skater index
 export const ROLES = [null, { dep: -8, lane: -4.5 }, { dep: -8, lane: 4.5 }, { dep: 6, lane: -7 }, { dep: 0, lane: 0 }, { dep: 6, lane: 7 }];
@@ -78,6 +78,16 @@ export function pickMate(g, t, i, dx, dz) {
     if (sc > bs) { bs = sc; best = j; }
   }
   return best;
+}
+
+// Aim assist: a flick within CONFIG.assist radians of the line to the goal mouth is pulled toward it.
+function aimAssist(g, s) {
+  const me = g.teams[0][g.ctl], A = CONFIG.assist, gz = clamp(me.z, -CONFIG.rink.goalHalf * 0.6, CONFIG.rink.goalHalf * 0.6);
+  const ga = Math.atan2(gz - me.z, CONFIG.rink.goalX - me.x), sa = Math.atan2(s.dz, s.dx);
+  let d = ga - sa; d = Math.atan2(Math.sin(d), Math.cos(d));
+  if (Math.abs(d) > A) return s;
+  const a = sa + d * 0.7;
+  return { dx: Math.cos(a), dz: Math.sin(a) };
 }
 
 function goalieStep(g, t, dt) {
@@ -173,7 +183,7 @@ export function step(g, inp = {}) {
     if (mine) { if (j > 0) passTo(g, 0, g.ctl, j); else { const [ux, uz] = unit(inp.pass.dx, inp.pass.dz); release(g, ux * P.pass, uz * P.pass, { x: me.x + ux * P.carry, z: me.z + uz * P.carry }); } }
     else if (j > 0) { g.ctl = j; g.manual = C.switchHold; }
   }
-  if (inp.shoot && g.puck.owner && g.puck.owner.t === 0 && g.puck.owner.i === g.ctl) shoot(g, 0, g.ctl, inp.shoot.dx, inp.shoot.dz, inp.shoot.power);
+  if (inp.shoot && g.puck.owner && g.puck.owner.t === 0 && g.puck.owner.i === g.ctl) { const a = aimAssist(g, inp.shoot); shoot(g, 0, g.ctl, a.dx, a.dz, inp.shoot.power); }
   // skaters
   const want = { x: 0, z: 0, m: 0 };
   for (let t = 0; t < 2; t++) {

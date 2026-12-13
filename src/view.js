@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './rules.js';
 
-export const LOOK = { bg: '#eef0f2', ice: '#f7fbff', sides: ['#2f6fde', '#d8432f'], finish: { roughness: 0.65, metalness: 0.05 }, visibleW: 38, pitch: 0.95, vfov: 38 };
+export const LOOK = { bg: '#eef0f2', ice: '#f7fbff', sides: ['#2f6fde', '#d8432f'], finish: { roughness: 0.65, metalness: 0.05 }, visibleL: 25, minW: 27, pitch: 1.25, vfov: 38, scale: 1.5 };
 const B = { hipY: 0.96, thigh: 0.44, shin: 0.45, torso: 0.52, shoulderX: 0.25, hipX: 0.11, head: 0.135 };
 const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 3, 8).translate(0, -l / 2 - r * 0.5, 0);
 let G;
@@ -23,11 +23,12 @@ function figure(hex, goalie) {
   const legs = [-1, 1].map((s) => { const l = new THREE.Group(); l.position.set(s * B.hipX, 0, 0); body.add(l); add(g.thigh, l); const sh = new THREE.Group(); sh.position.y = -B.thigh; l.add(sh); add(g.shin, sh); add(g.skate, sh, 0, -B.shin, 0); return l; });
   const arms = [-1, 1].map((s) => { const a = new THREE.Group(); a.position.set(s * B.shoulderX, B.torso, 0); a.rotation.x = -0.9; body.add(a); add(g.arm, a); return a; });
   const stick = add(g.stick, body, 0.3, -0.45, 0.65); stick.rotation.x = 0.35;
-  if (goalie) { add(g.pad, body, -0.14, -0.55, 0.1); add(g.pad, body, 0.14, -0.55, 0.1); root.scale.setScalar(1.12); }
+  if (goalie) { add(g.pad, body, -0.14, -0.55, 0.1); add(g.pad, body, 0.14, -0.55, 0.1); root.scale.setScalar(1.12 * LOOK.scale); }
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1b1f24' }));
   ring.position.y = 0.02; ring.visible = false; root.add(ring);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.55, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.16 }));
   shadow.position.y = 0.015; root.add(shadow);
+  if (!goalie) root.scale.setScalar(LOOK.scale);
   return { root, body, legs, arms, ring, phase: 0 };
 }
 
@@ -63,12 +64,14 @@ export function createView(canvas) {
   }
   const puck = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 14), new THREE.MeshStandardMaterial({ color: '#15181c' })); puck.position.y = 0.06; scene.add(puck);
   const figs = [0, 1].map((t) => [0, 1, 2, 3, 4, 5].map((i) => { const f = figure(LOOK.sides[t], i === 0); scene.add(f.root); return f; }));
-  let dist = 30, fx = 0, fz = 0;
+  let dist = 30, fx = 0, fz = 0, visZ = 14;
+  cam.up.set(1, 0, 0); // the rink's length runs up the screen; team 0 attacks up
   const resize = () => {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(w, h, false);
     cam.aspect = w / h; cam.updateProjectionMatrix();
     const hf = 2 * Math.atan(Math.tan((LOOK.vfov * Math.PI) / 360) * cam.aspect);
-    dist = Math.max(LOOK.visibleW / 2 / Math.tan(hf / 2), 22);
+    dist = Math.max(LOOK.visibleL / 2 / Math.tan((LOOK.vfov * Math.PI) / 360), LOOK.minW / 2 / Math.tan(hf / 2));
+    visZ = dist * Math.tan(hf / 2);
   };
   resize(); addEventListener('resize', resize);
   const SKIN = 1;
@@ -81,9 +84,10 @@ export function createView(canvas) {
       f.ring.visible = t === 0 && i === g.ctl; f.ring.scale.setScalar(SKIN);
     }
     puck.position.x = g.puck.x; puck.position.z = g.puck.z;
-    fx += (Math.max(-R.hx + LOOK.visibleW / 2, Math.min(R.hx - LOOK.visibleW / 2, g.puck.x)) - fx) * 0.08;
-    fz += (g.puck.z * 0.3 - fz) * 0.08;
-    cam.position.set(fx, Math.sin(LOOK.pitch) * dist, fz + Math.cos(LOOK.pitch) * dist); cam.lookAt(fx, 0, fz);
+    const lim = R.hx - LOOK.visibleL / 2, zl = Math.max(0, R.hz - visZ);
+    fx += (Math.max(-lim, Math.min(lim, g.puck.x + g.puck.vx * 0.15)) - fx) * 0.1;
+    fz += (Math.max(-zl, Math.min(zl, g.puck.z)) - fz) * 0.1;
+    cam.position.set(fx - Math.cos(LOOK.pitch) * dist, Math.sin(LOOK.pitch) * dist, fz); cam.lookAt(fx, 0, fz);
     r.render(scene, cam);
   }
   return { draw, resize };
