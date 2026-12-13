@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { CONFIG, newGame, step, shoot, passTo, pickMate, rand } from '../src/rules.js';
+import { CONFIG, LEVELS, newGame, step, shoot, passTo, pickMate, rand } from '../src/rules.js';
 
 const run = (g, n, inp = {}) => { for (let i = 0; i < n; i++) step(g, inp); };
 const live = (seed = 1) => { const g = newGame(seed); run(g, 70); return g; };
@@ -114,4 +114,32 @@ test('aim assist pulls a near-goal flick toward the goal mouth', () => {
   g.puck.owner = { t: 0, i: g.ctl };
   step(g, { shoot: { dx: 1, dz: 0.3, power: 1 } });
   assert.ok(g.puck.vz / g.puck.vx < 0.3 / 1 * 0.5);
+});
+
+test('three levels, easy is the base, unknown falls back to easy', () => {
+  assert.deepStrictEqual(LEVELS, ['easy', 'medium', 'hard']);
+  assert.strictEqual(newGame(1).level, 'easy');
+  assert.strictEqual(newGame(1, 'hard').level, 'hard');
+  assert.strictEqual(newGame(1, 'nope').level, 'easy');
+  assert.deepStrictEqual(CONFIG.levels.easy.ai, {});
+});
+
+test('each level is harder than the last: faster CPU, more shots, smaller aim assist', () => {
+  const L = CONFIG.levels, sp = (k) => L[k].ai.speedMul ?? CONFIG.ai.speedMul, sh = (k) => L[k].ai.shootPerSec ?? CONFIG.ai.shootPerSec;
+  assert.ok(sp('easy') < sp('medium') && sp('medium') < sp('hard'));
+  assert.ok(sh('easy') < sh('medium') && sh('medium') < sh('hard'));
+  assert.ok(L.easy.assist > L.medium.assist && L.medium.assist > L.hard.assist);
+});
+
+test('every level is deterministic and finishes', () => {
+  for (const lv of LEVELS) {
+    const a = newGame(4, lv), b = newGame(4, lv); let n = 0;
+    while (a.phase !== 'over' && n++ < 60 * 60 * 8) { step(a, { mx: 1 }); step(b, { mx: 1 }); }
+    assert.strictEqual(a.phase, 'over'); assert.deepStrictEqual(a, b);
+  }
+});
+
+test('hard CPU creates more chances than easy against an idle player', () => {
+  const shots = (lv) => { let s = 0; for (let k = 1; k <= 4; k++) { const g = newGame(k, lv); let n = 0; while (g.phase !== 'over' && n++ < 60 * 60 * 8) { step(g, {}); s += g.ev.filter((e) => e.k === 'shot' && e.t === 1).length; } } return s; };
+  assert.ok(shots('hard') > shots('easy'));
 });
