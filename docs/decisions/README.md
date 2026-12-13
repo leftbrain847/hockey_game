@@ -1,3 +1,2 @@
 # Decisions
-
-One file per topic. Read the file for the area you're changing before you change it. Record a new decision in its topic file (or a new file) and add one line here. Never put decisions in CLAUDE.md.
+- `look.md`: bodies and toy-soldier look are ported from football_game's stand-in figure (one solid colour a side, Blue v red, light background); no franchise, one game vs the computer.

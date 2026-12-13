@@ -1,21 +1,21 @@
-# PROJECT_NAME
+# Hockey
 
-One line: what this does and who it's for.
+One-player-vs-computer 5v5 hockey (5 skaters + goalie a side), toy-soldier bodies from football_game on a light background. Left stick skates, d-pad passes (or switches player), right stick flicks a shot. Keyboard: WASD, arrows pass, space shoots.
 
 ## Run
 ```
-# exact commands from a clean clone
+npm install && npm run build   # writes dist/hockey.html, one self-contained page
 ```
 
 ## Test
 ```
-# exact test command (CI runs the same thing)
+npm test
 ```
 
 ## Deployed
-- Live: (link)
-- Day snapshot: `YYYY-MM-DD - Project` (frozen; never edited)
-- Living version: `live/Project.html` (updated by every later change)
+- Live: `live/Hockey.html` (homepage tile)
+- Day snapshot: `2026-12-12 - Hockey` (frozen; never edited)
+- Living version: `live/Hockey.html` (updated by every later change)
 
 ## Ship a sprint day
 Set `project` in `sprint.config.json`, then freeze the day's page:

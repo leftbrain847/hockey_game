@@ -1,0 +1,1 @@
+{"name":"hockey_game","private":true,"type":"module","scripts":{"test":"node --test","build":"node build.mjs"},"dependencies":{"three":"0.160.0"},"devDependencies":{"esbuild":"^0.28.2"}}
