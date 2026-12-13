@@ -18,3 +18,5 @@ html,body{margin:0;height:100%;overflow:hidden;background:#eef0f2;font:600 16px 
 #over h1{margin:0;font-size:48px}#over p{margin:0;max-width:420px}
 #over button{font:800 20px system-ui;padding:12px 34px;border:0;border-radius:999px;background:#2f6fde;color:#fff}
 #over.hide{display:none}
+#hud{white-space:nowrap}#hud span{white-space:nowrap}
+@media (max-width:560px){#dpad{right:auto;left:50%;transform:translateX(-50%);grid-template-columns:repeat(3,38px);grid-template-rows:repeat(3,38px)}.stick{width:112px;height:112px}.stick i{left:28px;top:28px}#hud{font-size:15px;gap:10px;padding:5px 12px}#clk{min-width:64px;font-size:12px}}

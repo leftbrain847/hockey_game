@@ -1,6 +1,6 @@
 # Hockey
 
-One-player-vs-computer 5v5 hockey (5 skaters + goalie a side), toy-soldier bodies from football_game on a light background. Left stick skates, d-pad passes (or switches player), right stick flicks a shot. Keyboard: WASD, arrows pass, space shoots.
+One-player-vs-computer 5v5 hockey (5 skaters + goalie a side), toy-soldier bodies from football_game on a light background. Camera is always vertical (goals top and bottom, you attack up). Left stick skates, d-pad passes (or switches player), right stick flicks a shot. Flicks near the goal are aim-assisted. Keyboard: WASD, arrows pass, space shoots.
 
 ## Run
 ```

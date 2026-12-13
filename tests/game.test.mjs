@@ -108,3 +108,10 @@ test('no non-finite numbers after a long game with input', () => {
   const ok = (o) => Object.values(o).every((v) => (typeof v === 'number' ? Number.isFinite(v) : v && typeof v === 'object' ? ok(v) : true));
   assert.ok(ok(g.teams.flat().reduce((a, s, i) => ({ ...a, [i]: s }), {})) && ok(g.puck));
 });
+
+test('aim assist pulls a near-goal flick toward the goal mouth', () => {
+  const g = live(); const me = g.teams[0][g.ctl]; me.x = 14; me.z = 0;
+  g.puck.owner = { t: 0, i: g.ctl };
+  step(g, { shoot: { dx: 1, dz: 0.3, power: 1 } });
+  assert.ok(g.puck.vz / g.puck.vx < 0.3 / 1 * 0.5);
+});
