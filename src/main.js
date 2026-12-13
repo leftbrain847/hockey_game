@@ -24,12 +24,13 @@ function stick(el, move, end) {
 stick($('skate'), (x, z) => { inp.mx = x; inp.mz = z; }, () => { inp.mx = inp.mz = 0; });
 stick($('flick'), () => {}, ([x, z, m]) => { if (m > 0.35) inp.shoot = { dx: x, dz: z, power: Math.min(1, (m - 0.35) / 0.65 * 0.7 + 0.3) }; });
 for (const b of document.querySelectorAll('#dpad button')) b.addEventListener('pointerdown', () => { inp.pass = { dx: +b.dataset.x, dz: +b.dataset.z }; });
-const keys = new Set(), K = { arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0] };
+let kb = false; const keys = new Set(), K = { arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0] };
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase(); keys.add(k);
   if (K[k]) inp.pass = { dx: K[k][0], dz: K[k][1] };
   if (k === ' ') { const [x, z] = [(keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0), (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0)]; inp.shoot = { dx: x || 1, dz: z, power: 1 }; }
 });
+addEventListener('blur', () => keys.clear());
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 
 let msgT = 0;
@@ -47,7 +48,7 @@ function frame(now) {
   if (!$('over').classList.contains('hide')) { view.draw(g, dt); requestAnimationFrame(frame); return; }
   acc += dt;
   while (acc >= CONFIG.dt) {
-    if (keys.size) { const x = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0), z = (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0); if (x || z || !inp.mx) { inp.mx = x; inp.mz = z; } }
+    if (keys.size || kb) { kb = keys.size > 0; const x = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0), z = (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0); inp.mx = x; inp.mz = z; }
     step(g, inp); inp.pass = inp.shoot = null; acc -= CONFIG.dt;
     for (const e of g.ev) {
       if (e.k === 'goal') say(e.t === 0 ? 'GOAL!' : 'They scored', 1.6);

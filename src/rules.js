@@ -8,7 +8,7 @@ export const CONFIG = {
   skater: { speed: 7.5, accel: 28, radius: 0.6, carryMul: 0.9, turn: 14 },
   puck: { drag: 0.25, bounce: 0.75, radius: 0.15, pickup: 1.15, pickupMax: 20, carry: 0.95, lock: 0.4, pass: 16, shotMin: 18, shotMax: 32 },
   steal: { dist: 1.05, perSec: 1.3, cooldown: 0.7, kick: 7, carrierLock: 0.45 },
-  goalie: { x: 27, speed: 5.5, radius: 0.8, skill: 0.85, rest: 0.45 },
+  goalie: { x: 27, speed: 7, radius: 0.85, skill: 1, rest: 0.45 },
   ai: { shootRange: 13, shootPerSec: 2.2, passPerSec: 1.6, pressure: 3, aimNoise: 0.1, support: 5.5, chasers: 2, speedMul: 0.93 },
   switchHold: 1, switchGain: 1.5, passCone: 0.35,
 };

@@ -81,11 +81,30 @@ test('the clock runs three periods then the game ends', () => {
   let guard = 0;
   while (g.phase !== 'over' && guard++ < 60 * 60 * 6) step(g, {});
   assert.strictEqual(g.phase, 'over');
-  assert.ok(g.period >= 3);
+  assert.ok(g.period === 3 || (g.period === 4 && g.score[0] === g.score[1]));
+  const snap = JSON.stringify(g); step(g, { mx: 1 }); assert.strictEqual(JSON.stringify(g), snap);
 });
 
-test('passTo targets the mate and shots can be lost to the other team picking up', () => {
+test('passTo locks the passer out of an instant re-pickup', () => {
   const g = live(); g.puck.owner = { t: 0, i: 4 };
   passTo(g, 0, 4, 5);
   assert.ok(g.puck.lock > 0);
+});
+
+test('a tie after period 3 goes to sudden death and the next goal ends the game', () => {
+  const g = newGame(2); g.phase = 'play'; g.period = 3; g.clock = 0.01; g.score = [1, 1];
+  step(g, {}); step(g, {});
+  assert.strictEqual(g.period, 4);
+  run(g, 200);
+  const p = g.puck; p.owner = null; p.x = 27.9; p.z = 0; p.vx = 20; p.vz = 0; p.lock = 9; p.lockT = 0; p.lockI = 1; g.teams[1][0].z = 9;
+  run(g, 5);
+  assert.strictEqual(g.phase, 'over');
+  assert.deepStrictEqual(g.score, [2, 1]);
+});
+
+test('no non-finite numbers after a long game with input', () => {
+  const g = newGame(5); let n = 0;
+  while (g.phase !== 'over' && n++ < 60 * 60 * 8) step(g, { mx: Math.sin(n / 50), mz: Math.cos(n / 70), pass: n % 90 === 0 ? { dx: 1, dz: 0 } : null, shoot: n % 150 === 0 ? { dx: 1, dz: 0.2, power: 1 } : null });
+  const ok = (o) => Object.values(o).every((v) => (typeof v === 'number' ? Number.isFinite(v) : v && typeof v === 'object' ? ok(v) : true));
+  assert.ok(ok(g.teams.flat().reduce((a, s, i) => ({ ...a, [i]: s }), {})) && ok(g.puck));
 });
