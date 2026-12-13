@@ -11,7 +11,7 @@ const lvBtns = [...document.querySelectorAll('#lv button')];
 const mark = () => lvBtns.forEach((b) => b.classList.toggle('on', b.dataset.lv === level));
 for (const b of lvBtns) b.addEventListener('click', () => { level = b.dataset.lv; mark(); try { localStorage.setItem('hockey.level', level); } catch { /* ignore */ } });
 mark();
-const setPause = (p) => { paused = p && $('over').classList.contains('hide'); $('pause').classList.toggle('hide', !paused); inp.mx = inp.mz = 0; };
+const setPause = (p) => { paused = p && $('over').classList.contains('hide'); $('pause').classList.toggle('hide', !paused); inp.mx = inp.mz = 0; inp.pass = inp.shoot = null; };
 $('pbtn').addEventListener('click', () => setPause(true));
 $('resume').addEventListener('click', () => setPause(false));
 $('again').addEventListener('click', () => { setPause(false); g = newGame(seed(), level); $('res').textContent = 'Pick a level, then play.'; $('go').textContent = 'Play'; $('over').classList.remove('hide'); });
@@ -39,9 +39,11 @@ stick($('flick'), () => {}, ([x, z, m]) => { if (m > 0.35) inp.shoot = { dx: -z,
 for (const b of document.querySelectorAll('#dpad button')) b.addEventListener('pointerdown', () => { inp.pass = { dx: -b.dataset.z, dz: +b.dataset.x }; });
 let kb = false; const keys = new Set(), K = { arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0] };
 addEventListener('keydown', (e) => {
-  const k = e.key.toLowerCase(); keys.add(k);
+  const k = e.key.toLowerCase();
+  if (k === 'p' || k === 'escape') { if (!e.repeat) setPause(!paused); return; }
+  if (paused) return;
+  keys.add(k);
   if (K[k]) inp.pass = { dx: -K[k][1], dz: K[k][0] };
-  if (k === 'p' || k === 'escape') setPause(!paused);
   if (k === ' ') { const [x, z] = [(keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0), (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0)]; inp.shoot = { dx: -z || 1, dz: x, power: 1 }; }
 });
 addEventListener('blur', () => keys.clear());
