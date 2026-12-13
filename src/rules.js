@@ -5,17 +5,19 @@ export const CONFIG = {
   rink: { hx: 30, hz: 13, goalX: 28, goalHalf: 1.7 },
   period: { count: 3, seconds: 60 },
   faceoffPause: 1, goalPause: 1.8,
-  skater: { speed: 7.5, accel: 28, radius: 0.6, carryMul: 0.9, turn: 14 },
+  skater: { speed: 7.5, accel: 28, radius: 0.6, carryMul: 0.95, turn: 14 },
   puck: { drag: 0.25, bounce: 0.75, radius: 0.15, pickup: 1.15, pickupMax: 20, carry: 0.95, lock: 0.4, pass: 16, shotMin: 18, shotMax: 32 },
   steal: { dist: 1.05, perSec: 1.3, cooldown: 0.7, kick: 7, carrierLock: 0.45 },
   goalie: { x: 27, speed: 7, radius: 0.85, skill: 1, rest: 0.45 },
   ai: { shootRange: 13, shootPerSec: 1.8, passPerSec: 1.6, pressure: 3, aimNoise: 0.1, support: 5.5, chasers: 2, speedMul: 1 },
   // Difficulty: CPU-team overrides. Never speed (skating, goalie): both teams skate and guard at the same speed on every level.
   levels: {
-    easy: { label: 'Easy', ai: { shootRange: 11, shootPerSec: 1.6, aimNoise: 0.14 }, goalie: {}, steal: 0.6, assist: 0.45 },
-    medium: { label: 'Medium', ai: { shootRange: 13, shootPerSec: 2.2, passPerSec: 2, aimNoise: 0.08, chasers: 3 }, goalie: {}, steal: 2, assist: 0.25 },
-    hard: { label: 'Hard', ai: { shootRange: 15, shootPerSec: 3, passPerSec: 2.4, aimNoise: 0.04, chasers: 3 }, goalie: {}, steal: 4, assist: 0 },
+    easy: { label: 'Easy', ai: { shootRange: 9, shootPerSec: 1, aimNoise: 0.2, chasers: 1 }, goalie: {}, steal: 0.15, assist: 0.7 },
+    medium: { label: 'Medium', ai: { shootRange: 11, shootPerSec: 1.5, passPerSec: 1.4, aimNoise: 0.12, chasers: 2 }, goalie: {}, steal: 0.4, assist: 0.5 },
+    hard: { label: 'Hard', ai: { shootRange: 13, shootPerSec: 2.2, passPerSec: 1.8, aimNoise: 0.07, chasers: 2 }, goalie: {}, steal: 0.8, assist: 0.3 },
   },
+  // D-pad on defense: lunge at the carrier and try to take the puck. oppLock: a fresh pass can't be picked off at once.
+  poke: { reach: 2.4, chance: 0.8, cooldown: 0.5 }, oppLock: 0.3,
   switchHold: 1, switchGain: 1.5, passCone: 0.35,
 };
 // depth (x from own goal side, toward attack) and lane (z) per skater index
@@ -40,21 +42,22 @@ export function faceoff(g) {
     const d = dir(t);
     return ROLES.map((r, i) => (i === 0 ? mk(-d * C.goalie.x, 0, d) : mk(-d * (Math.abs(r.dep) * 0.5 + 2.5), r.lane, d)));
   });
-  g.puck = { x: 0, z: 0, vx: 0, vz: 0, owner: null, lockT: -1, lockI: -1, lock: 0 };
+  g.puck = { x: 0, z: 0, vx: 0, vz: 0, owner: null, lockT: -1, lockI: -1, lock: 0, oppT: -1, oppLock: 0 };
   g.ctl = 4;
 }
 
 export const LEVELS = ['easy', 'medium', 'hard'];
 export function newGame(seed = 1, level = 'easy') {
-  const g = { level: LEVELS.includes(level) ? level : 'easy', seed, period: 1, clock: CONFIG.period.seconds, score: [0, 0], phase: 'pause', pause: CONFIG.faceoffPause, reset: false, manual: 0, ev: [], ticks: 0 };
+  const g = { level: LEVELS.includes(level) ? level : 'easy', seed, period: 1, clock: CONFIG.period.seconds, score: [0, 0], phase: 'pause', pause: CONFIG.faceoffPause, reset: false, manual: 0, pokeCd: 0, ev: [], ticks: 0 };
   faceoff(g);
   return g;
 }
 
-function release(g, vx, vz, from) {
+function release(g, vx, vz, from, safe = false) {
   const p = g.puck, o = p.owner;
   p.lockT = o.t; p.lockI = o.i; p.lock = CONFIG.puck.lock;
   p.vx = vx; p.vz = vz; p.owner = null;
+  if (safe) { p.oppT = 1 - p.lockT; p.oppLock = CONFIG.oppLock; }
   p.x = from.x; p.z = from.z;
 }
 export function shoot(g, t, i, dx, dz, power, noise = 0) {
@@ -70,7 +73,7 @@ export function shoot(g, t, i, dx, dz, power, noise = 0) {
 export function passTo(g, t, i, j) {
   const P = CONFIG.puck, s = g.teams[t][i], m = g.teams[t][j];
   const [ux, uz] = unit(m.x + m.vx * 0.35 - s.x, m.z + m.vz * 0.35 - s.z);
-  release(g, ux * P.pass, uz * P.pass, { x: s.x + ux * P.carry, z: s.z + uz * P.carry });
+  release(g, ux * P.pass, uz * P.pass, { x: s.x + ux * P.carry, z: s.z + uz * P.carry }, true);
   s.fx = ux; s.fz = uz;
   g.ev.push({ k: 'pass', t });
 }
@@ -95,6 +98,18 @@ function aimAssist(g, s) {
   if (Math.abs(d) > A) return s;
   const a = sa + d * 0.7;
   return { dx: Math.cos(a), dz: Math.sin(a) };
+}
+
+// D-pad without the puck: lunge at the carrier (or the loose puck) at normal top speed and try to take it.
+function poke(g, me) {
+  const C = CONFIG, p = g.puck;
+  if (g.pokeCd > 0 || (p.owner && p.owner.t === 0)) return;
+  g.pokeCd = C.poke.cooldown;
+  const tgt = p.owner ? g.teams[p.owner.t][p.owner.i] : p, [ux, uz] = unit(tgt.x - me.x, tgt.z - me.z);
+  me.vx = ux * C.skater.speed; me.vz = uz * C.skater.speed;
+  if (p.owner && Math.hypot(tgt.x - me.x, tgt.z - me.z) < C.poke.reach && rand(g) < C.poke.chance) {
+    p.owner = { t: 0, i: g.ctl }; p.lock = 0; g.ev.push({ k: 'steal', t: 0 });
+  }
 }
 
 function goalieStep(g, t, dt) {
@@ -179,6 +194,7 @@ export function step(g, inp = {}) {
   g.chase = [0, 1].map((t) => [1, 2, 3, 4, 5].sort((a, b) => Math.hypot(T[t][a].x - p.x, T[t][a].z - p.z) - Math.hypot(T[t][b].x - p.x, T[t][b].z - p.z) || a - b));
   // player control
   if (g.manual > 0) g.manual -= dt;
+  if (g.pokeCd > 0) g.pokeCd -= dt;
   if (p.owner && p.owner.t === 0) g.ctl = p.owner.i;
   else if (g.manual <= 0) {
     const n = g.chase[0][0];
@@ -187,8 +203,8 @@ export function step(g, inp = {}) {
   const me = T[0][g.ctl], mine = p.owner && p.owner.t === 0 && p.owner.i === g.ctl;
   if (inp.pass) {
     const j = pickMate(g, 0, g.ctl, inp.pass.dx, inp.pass.dz);
-    if (mine) { if (j > 0) passTo(g, 0, g.ctl, j); else { const [ux, uz] = unit(inp.pass.dx, inp.pass.dz); release(g, ux * P.pass, uz * P.pass, { x: me.x + ux * P.carry, z: me.z + uz * P.carry }); } }
-    else if (j > 0) { g.ctl = j; g.manual = C.switchHold; }
+    if (mine) { if (j > 0) passTo(g, 0, g.ctl, j); else { const [ux, uz] = unit(inp.pass.dx, inp.pass.dz); release(g, ux * P.pass, uz * P.pass, { x: me.x + ux * P.carry, z: me.z + uz * P.carry }, true); } }
+    else poke(g, me);
   }
   if (inp.shoot && g.puck.owner && g.puck.owner.t === 0 && g.puck.owner.i === g.ctl) { const a = aimAssist(g, inp.shoot); shoot(g, 0, g.ctl, a.dx, a.dz, inp.shoot.power); }
   // skaters
@@ -245,6 +261,7 @@ export function step(g, inp = {}) {
     p.x += p.vx * dt; p.z += p.vz * dt;
     const f = Math.exp(-P.drag * dt); p.vx *= f; p.vz *= f;
     if (p.lock > 0) p.lock -= dt;
+    if (p.oppLock > 0) p.oppLock -= dt;
     // goal?
     if (Math.abs(p.z) < R.goalHalf && Math.abs(p.x) > R.goalX) {
       const t = p.x > 0 ? 0 : 1;
@@ -260,6 +277,7 @@ export function step(g, inp = {}) {
       let bt = -1, bi = -1, bd = P.pickup;
       for (let t = 0; t < 2; t++) for (let i = 1; i < 6; i++) {
         if (p.lock > 0 && p.lockT === t && p.lockI === i) continue;
+        if (p.oppLock > 0 && p.oppT === t) continue;
         const s = T[t][i], dd = Math.hypot(s.x - p.x, s.z - p.z);
         if (dd < bd) { bd = dd; bt = t; bi = i; }
       }
