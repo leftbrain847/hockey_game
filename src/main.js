@@ -1,9 +1,22 @@
-import { newGame, step, CONFIG } from './rules.js';
+import { newGame, step, CONFIG, LEVELS } from './rules.js';
 import { createView } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const view = createView($('c'));
-let g = newGame((Date.now() & 0xffff) + 1);
+let level = 'easy';
+try { const v = localStorage.getItem('hockey.level'); if (LEVELS.includes(v)) level = v; } catch { /* storage blocked: the choice holds for this session */ }
+const seed = () => (Date.now() & 0xffff) + 1;
+let g = newGame(seed(), level), paused = false;
+const lvBtns = [...document.querySelectorAll('#lv button')];
+const mark = () => lvBtns.forEach((b) => b.classList.toggle('on', b.dataset.lv === level));
+for (const b of lvBtns) b.addEventListener('click', () => { level = b.dataset.lv; mark(); try { localStorage.setItem('hockey.level', level); } catch { /* ignore */ } });
+mark();
+const setPause = (p) => { paused = p && $('over').classList.contains('hide'); $('pause').classList.toggle('hide', !paused); inp.mx = inp.mz = 0; inp.pass = inp.shoot = null; };
+$('pbtn').addEventListener('click', () => setPause(true));
+$('resume').addEventListener('click', () => setPause(false));
+$('again').addEventListener('click', () => { setPause(false); g = newGame(seed(), level); $('res').textContent = 'Pick a level, then play.'; $('go').textContent = 'Play'; $('over').classList.remove('hide'); });
+addEventListener('blur', () => setPause(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
 const inp = { mx: 0, mz: 0, pass: null, shoot: null };
 const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
@@ -26,7 +39,10 @@ stick($('flick'), () => {}, ([x, z, m]) => { if (m > 0.35) inp.shoot = { dx: -z,
 for (const b of document.querySelectorAll('#dpad button')) b.addEventListener('pointerdown', () => { inp.pass = { dx: -b.dataset.z, dz: +b.dataset.x }; });
 let kb = false; const keys = new Set(), K = { arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0] };
 addEventListener('keydown', (e) => {
-  const k = e.key.toLowerCase(); keys.add(k);
+  const k = e.key.toLowerCase();
+  if (k === 'p' || k === 'escape') { if (!e.repeat) setPause(!paused); return; }
+  if (paused) return;
+  keys.add(k);
   if (K[k]) inp.pass = { dx: -K[k][1], dz: K[k][0] };
   if (k === ' ') { const [x, z] = [(keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0), (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0)]; inp.shoot = { dx: -z || 1, dz: x, power: 1 }; }
 });
@@ -39,13 +55,14 @@ function show() {
   $('you').textContent = 'YOU ' + g.score[0]; $('cpu').textContent = g.score[1] + ' CPU';
   $('clk').textContent = (g.period > CONFIG.period.count ? 'OT ' : 'P' + g.period + ' ') + mmss(g.clock);
 }
-function start() { g = newGame((Date.now() & 0xffff) + 1); $('over').classList.add('hide'); $('msg').textContent = ''; show(); }
+function start() { g = newGame(seed(), level); $('over').classList.add('hide'); $('msg').textContent = ''; show(); }
 $('go').addEventListener('click', start);
 
 let last = 0, acc = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
   if (!$('over').classList.contains('hide')) { view.draw(g, dt); requestAnimationFrame(frame); return; }
+  if (paused) { view.draw(g, 0); requestAnimationFrame(frame); return; }
   acc += dt;
   while (acc >= CONFIG.dt) {
     if (keys.size || kb) { kb = keys.size > 0; const x = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0), z = (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0); inp.mx = -z; inp.mz = x; }

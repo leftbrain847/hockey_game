@@ -10,7 +10,13 @@ export const CONFIG = {
   steal: { dist: 1.05, perSec: 1.3, cooldown: 0.7, kick: 7, carrierLock: 0.45 },
   goalie: { x: 27, speed: 7, radius: 0.85, skill: 1, rest: 0.45 },
   ai: { shootRange: 13, shootPerSec: 1.8, passPerSec: 1.6, pressure: 3, aimNoise: 0.1, support: 5.5, chasers: 2, speedMul: 0.86 },
-  assist: 0.45, switchHold: 1, switchGain: 1.5, passCone: 0.35,
+  // Difficulty: the CPU team's overrides on top of the base values (easy = the base, so easy overrides nothing).
+  levels: {
+    easy: { label: 'Easy', ai: {}, goalie: {}, assist: 0.45 },
+    medium: { label: 'Medium', ai: { speedMul: 0.93, shootPerSec: 2.4, passPerSec: 2, aimNoise: 0.07 }, goalie: { speed: 7.5 }, assist: 0.25 },
+    hard: { label: 'Hard', ai: { speedMul: 1, shootPerSec: 3.2, passPerSec: 2.4, aimNoise: 0.04, chasers: 3 }, goalie: { speed: 9 }, assist: 0 },
+  },
+  switchHold: 1, switchGain: 1.5, passCone: 0.35,
 };
 // depth (x from own goal side, toward attack) and lane (z) per skater index
 export const ROLES = [null, { dep: -8, lane: -4.5 }, { dep: -8, lane: 4.5 }, { dep: 6, lane: -7 }, { dep: 0, lane: 0 }, { dep: 6, lane: 7 }];
@@ -38,8 +44,9 @@ export function faceoff(g) {
   g.ctl = 4;
 }
 
-export function newGame(seed = 1) {
-  const g = { seed, period: 1, clock: CONFIG.period.seconds, score: [0, 0], phase: 'pause', pause: CONFIG.faceoffPause, reset: false, manual: 0, ev: [], ticks: 0 };
+export const LEVELS = ['easy', 'medium', 'hard'];
+export function newGame(seed = 1, level = 'easy') {
+  const g = { level: LEVELS.includes(level) ? level : 'easy', seed, period: 1, clock: CONFIG.period.seconds, score: [0, 0], phase: 'pause', pause: CONFIG.faceoffPause, reset: false, manual: 0, ev: [], ticks: 0 };
   faceoff(g);
   return g;
 }
@@ -82,7 +89,7 @@ export function pickMate(g, t, i, dx, dz) {
 
 // Aim assist: a flick within CONFIG.assist radians of the line to the goal mouth is pulled toward it.
 function aimAssist(g, s) {
-  const me = g.teams[0][g.ctl], A = CONFIG.assist, gz = clamp(me.z, -CONFIG.rink.goalHalf * 0.6, CONFIG.rink.goalHalf * 0.6);
+  const me = g.teams[0][g.ctl], A = CONFIG.levels[g.level].assist, gz = clamp(me.z, -CONFIG.rink.goalHalf * 0.6, CONFIG.rink.goalHalf * 0.6);
   const ga = Math.atan2(gz - me.z, CONFIG.rink.goalX - me.x), sa = Math.atan2(s.dz, s.dx);
   let d = ga - sa; d = Math.atan2(Math.sin(d), Math.cos(d));
   if (Math.abs(d) > A) return s;
@@ -91,7 +98,7 @@ function aimAssist(g, s) {
 }
 
 function goalieStep(g, t, dt) {
-  const C = CONFIG, G = C.goalie, p = g.puck, s = g.teams[t][0], d = dir(t), gx = -d * G.x;
+  const C = CONFIG, G = t === 1 ? { ...C.goalie, ...C.levels[g.level].goalie } : C.goalie, p = g.puck, s = g.teams[t][0], d = dir(t), gx = -d * G.x;
   let rest = p.z * G.rest, tz = rest;
   if (p.vx * d < -1) tz = rest + (p.z + p.vz * (Math.abs(gx - p.x) / Math.abs(p.vx)) - rest) * G.skill;
   tz = clamp(tz, -C.rink.goalHalf - 0.6, C.rink.goalHalf + 0.6);
@@ -110,7 +117,7 @@ function goalieStep(g, t, dt) {
 }
 
 function aiSkater(g, t, i, dt, want) {
-  const C = CONFIG, A = C.ai, p = g.puck, s = g.teams[t][i], d = dir(t), opp = g.teams[1 - t], r = ROLES[i];
+  const C = CONFIG, A = t === 1 ? { ...C.ai, ...C.levels[g.level].ai } : C.ai, p = g.puck, s = g.teams[t][i], d = dir(t), opp = g.teams[1 - t], r = ROLES[i];
   const gxp = d * C.rink.goalX;
   const own = p.owner && p.owner.t === t;
   if (p.owner && p.owner.t === t && p.owner.i === i) {

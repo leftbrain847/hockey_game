@@ -20,3 +20,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#eef0f2;font:600 16px 
 #over.hide{display:none}
 #hud{white-space:nowrap}#hud span{white-space:nowrap}
 @media (max-width:560px){#dpad{right:auto;left:50%;transform:translateX(-50%);grid-template-columns:repeat(3,38px);grid-template-rows:repeat(3,38px)}.stick{width:112px;height:112px}.stick i{left:28px;top:28px}#hud{font-size:15px;gap:10px;padding:5px 12px}#clk{min-width:64px;font-size:12px}}
+
+#pbtn{position:fixed;top:8px;right:max(10px,env(safe-area-inset-right));width:40px;height:40px;border:0;border-radius:50%;background:#fffc;font-size:16px}
+#lv{display:flex;gap:8px}#lv button{font:700 15px system-ui;padding:8px 16px;border:2px solid #1b1f2433;border-radius:999px;background:#fff;color:#1b1f24}
+#lv button.on{background:#1b1f24;color:#fff;border-color:#1b1f24}
+#pause{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:#eef0f2ee}
+#pause h1{margin:0 0 6px;font-size:44px}#pause button{font:800 20px system-ui;padding:12px 34px;border:0;border-radius:999px;background:#2f6fde;color:#fff;min-width:200px}
+#pause button.alt{background:#fff;color:#1b1f24;border:2px solid #1b1f2433}#pause.hide{display:none}
