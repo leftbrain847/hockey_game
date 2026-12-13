@@ -9,12 +9,12 @@ export const CONFIG = {
   puck: { drag: 0.25, bounce: 0.75, radius: 0.15, pickup: 1.15, pickupMax: 20, carry: 0.95, lock: 0.4, pass: 16, shotMin: 18, shotMax: 32 },
   steal: { dist: 1.05, perSec: 1.3, cooldown: 0.7, kick: 7, carrierLock: 0.45 },
   goalie: { x: 27, speed: 7, radius: 0.85, skill: 1, rest: 0.45 },
-  ai: { shootRange: 13, shootPerSec: 1.8, passPerSec: 1.6, pressure: 3, aimNoise: 0.1, support: 5.5, chasers: 2, speedMul: 0.86 },
-  // Difficulty: the CPU team's overrides on top of the base values (easy = the base, so easy overrides nothing).
+  ai: { shootRange: 13, shootPerSec: 1.8, passPerSec: 1.6, pressure: 3, aimNoise: 0.1, support: 5.5, chasers: 2, speedMul: 1 },
+  // Difficulty: CPU-team overrides. Never speed (skating, goalie): both teams skate and guard at the same speed on every level.
   levels: {
-    easy: { label: 'Easy', ai: {}, goalie: {}, assist: 0.45 },
-    medium: { label: 'Medium', ai: { speedMul: 0.93, shootPerSec: 2.4, passPerSec: 2, aimNoise: 0.07 }, goalie: { speed: 7.5 }, assist: 0.25 },
-    hard: { label: 'Hard', ai: { speedMul: 1, shootPerSec: 3.2, passPerSec: 2.4, aimNoise: 0.04, chasers: 3 }, goalie: { speed: 9 }, assist: 0 },
+    easy: { label: 'Easy', ai: { shootRange: 11, shootPerSec: 1.6, aimNoise: 0.14 }, goalie: {}, steal: 0.6, assist: 0.45 },
+    medium: { label: 'Medium', ai: { shootRange: 13, shootPerSec: 2.2, passPerSec: 2, aimNoise: 0.08, chasers: 3 }, goalie: {}, steal: 2, assist: 0.25 },
+    hard: { label: 'Hard', ai: { shootRange: 15, shootPerSec: 3, passPerSec: 2.4, aimNoise: 0.04, chasers: 3 }, goalie: {}, steal: 4, assist: 0 },
   },
   switchHold: 1, switchGain: 1.5, passCone: 0.35,
 };
@@ -98,7 +98,7 @@ function aimAssist(g, s) {
 }
 
 function goalieStep(g, t, dt) {
-  const C = CONFIG, G = t === 1 ? { ...C.goalie, ...C.levels[g.level].goalie } : C.goalie, p = g.puck, s = g.teams[t][0], d = dir(t), gx = -d * G.x;
+  const C = CONFIG, G = { ...C.goalie, ...C.levels[g.level].goalie }, p = g.puck, s = g.teams[t][0], d = dir(t), gx = -d * G.x;
   let rest = p.z * G.rest, tz = rest;
   if (p.vx * d < -1) tz = rest + (p.z + p.vz * (Math.abs(gx - p.x) / Math.abs(p.vx)) - rest) * G.skill;
   tz = clamp(tz, -C.rink.goalHalf - 0.6, C.rink.goalHalf + 0.6);
@@ -232,7 +232,7 @@ export function step(g, inp = {}) {
     // steal
     for (let k = 1; k < 6; k++) {
       const e = T[1 - p.owner.t][k];
-      if (e.cd <= 0 && Math.hypot(e.x - o.x, e.z - o.z) < C.steal.dist && rand(g) < C.steal.perSec * dt) {
+      if (e.cd <= 0 && Math.hypot(e.x - o.x, e.z - o.z) < C.steal.dist && rand(g) < C.steal.perSec * (1 - p.owner.t === 1 ? C.levels[g.level].steal : 1) * dt) {
         const [ux, uz] = unit(o.x - e.x + (rand(g) - 0.5), o.z - e.z + (rand(g) - 0.5));
         e.cd = C.steal.cooldown;
         release(g, ux * C.steal.kick, uz * C.steal.kick, { x: o.x + ux * 0.6, z: o.z + uz * 0.6 });
